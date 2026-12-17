@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>lights out</title>
+<style>
+    body {
+    margin: 0;
+    background: #111;
+    overflow: hidden;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 100vw;
+    height: 100vh;
+}
+    canvas {
+    background: black;
+    touch-action: none;
+
+    width: min(100vw, 100vh);
+    height: min(100vw, 100vh);
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+/* ============================================================
+   CONFIG
+   ============================================================ */
+const WINDOW_WIDTH = 400;
+const WINDOW_HEIGHT = 400;
+let w = 40;
+let h = 40;
+
+let grid_height = 0;
+let grid_width = 0;
+
+let tries = 0;
+let lights_on = -1;
+
+let wins = 0;
+
+/* ============================================================
+   GLOBALS
+   ============================================================ */
+const canvas = document.getElementById("game");
+canvas.width = WINDOW_WIDTH;
+canvas.height = WINDOW_HEIGHT;
+
+const ctx = canvas.getContext("2d");
+
+let running = true;
+
+
+/* ============================================================
+   INPUT
+   ============================================================ */
+const keys = {};
+
+window.addEventListener("keydown", (e) => {
+    keys[e.key] = true;
+});
+
+window.addEventListener("keyup", (e) => {
+    keys[e.key] = false;
+});
+
+/* ============================================================
+   UNIVERSAL INPUT (Single handler for Mouse + Touch)
+   ============================================================ */
+function handleInput(e) {
+    e.preventDefault();
+    
+    let clientX, clientY;
+    if (e.touches) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY; 
+    } else {
+        clientX = e.clientX;
+        clientY = e.clientY;  
+    }
+    
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;  
+    
+    // Scale coordinates to match canvas size
+    const scaleX = WINDOW_WIDTH / rect.width;
+    const scaleY = WINDOW_HEIGHT / rect.height;
+    const canvasX = x * scaleX;
+    const canvasY = y * scaleY;
+
+    flip_cell(Math.floor(canvasX / w), Math.floor(canvasY / h))
+
+}
+
+canvas.addEventListener("touchstart", handleInput);
+canvas.addEventListener("mousedown", handleInput);
+
+/* ============================================================
+   GAME STATE
+   ============================================================ */
+
+function reset_variables(e, r){         // reset all the variables
+
+    grid_width = e;                 // - allows changing of the size of the board
+    grid_height = r;                // -
+
+    grid = []                           // clears the grid
+
+    for (y = 0; y < grid_height; y++){
+        grid[y] = [];
+        for (x = 0; x < grid_width; x++){
+            grid[y][x] = {"x": x, "y": y, "on": false};
+        }
+    }
+
+    w = WINDOW_WIDTH / grid_width;      // sets width of the cells
+    h = WINDOW_HEIGHT / grid_height;    // sets height of the cells
+
+    total_cells = grid_height * grid_width
+
+}
+
+
+function flip_cell(x, y){
+
+
+                                grid[y][x]["on"] = ! grid[y][x]["on"]
+
+        if (x > 0)              grid[y][x-1]["on"] = ! grid[y][x-1]["on"]
+        if (x < grid_width - 1) grid[y][x+1]["on"] = ! grid[y][x+1]["on"]
+        if (y > 0)              grid[y-1][x]["on"] = ! grid[y-1][x]["on"]
+        if (y < grid_width - 1) grid[y+1][x]["on"] = ! grid[y+1][x]["on"]
+    
+}
+
+function level_gen(){
+    //tries = Math.floor(Math.random() * (10) + 1) + wins;
+
+    tries = 1 + wins;
+    
+    for (i = 0; i < Math.min(tries, 9); i++){
+        x = Math.floor(Math.random() * (grid_width));
+        y = Math.floor(Math.random() * (grid_height));
+        flip_cell(x, y)
+    }
+}
+
+
+function win(){
+    window.alert("You Won")
+    wins ++
+
+    reset_variables(5 + Math.floor(wins / 3) , 5 + Math.floor(wins / 3))
+    level_gen()
+}
+
+reset_variables(5, 5)
+level_gen()
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+function game_loop() {
+    if (!running) return;
+        
+        ctx.font = "15px Arial";
+
+
+        lights_on = 0
+
+        for (y = 0; y < grid_height; y++){
+            for (x = 0; x < grid_width; x++){
+                if (grid[y][x]["on"] === true){
+                    lights_on+=1    // count how many lights are left on
+                }
+            }
+        }
+
+        if (lights_on === 0){
+            win()
+        }
+
+        /* ===== RENDER ===== */
+        //clear screen
+        ctx.fillStyle="#000000"
+        ctx.fillRect(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT)
+
+        for (y = 0; y < grid_height; y++){
+            for (x = 0; x < grid_width; x++){
+                if (grid[y][x]["on"] === true){
+                    ctx.fillStyle="#FFFFFF"
+                    ctx.fillRect(x * w, y * h, w, h)
+                }
+            }
+        }
+
+        for (x=0; x < grid_width; x++){     // draw vertical lines
+            ctx.fillStyle="#AAAAAA"
+            ctx.fillRect((x * w) -1, 0, 2, WINDOW_HEIGHT)
+        }
+
+        for (y=0; y < grid_height; y++){    // draw vertical lines
+            ctx.fillStyle="#AAAAAA"
+            ctx.fillRect(0, (y * w) -1, WINDOW_WIDTH, 2)
+        }
+        
+
+
+    setTimeout(() => {
+        requestAnimationFrame(game_loop);
+    }, 50);
+}
+
+game_loop();
+</script>
+</body>
+</html>
